@@ -1186,6 +1186,18 @@ class KeepAliveTest(AsyncHTTPTestCase):
         self.assertEqual(self.headers["Connection"], "close")
         self.close()
 
+    @gen_test
+    def test_request_close_in_connection_header_list(self):
+        yield self.connect()
+        self.stream.write(
+            b"GET / HTTP/1.1\r\nHost:127.0.0.1\r\nConnection: TE, close\r\n\r\n"
+        )
+        yield self.read_response()
+        data = yield self.stream.read_until_close()
+        self.assertTrue(not data)
+        self.assertEqual(self.headers["Connection"], "close")
+        self.close()
+
     # keepalive is supported for http 1.0 too, but it's opt-in
     @gen_test
     def test_http10(self):
@@ -1206,6 +1218,18 @@ class KeepAliveTest(AsyncHTTPTestCase):
         yield self.read_response()
         self.assertEqual(self.headers["Connection"], "Keep-Alive")
         self.stream.write(b"GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n")
+        yield self.read_response()
+        self.assertEqual(self.headers["Connection"], "Keep-Alive")
+        self.close()
+
+    @gen_test
+    def test_http10_keepalive_in_connection_header_list(self):
+        self.http_version = b"HTTP/1.0"
+        yield self.connect()
+        self.stream.write(b"GET / HTTP/1.0\r\nConnection: Keep-Alive, TE\r\n\r\n")
+        yield self.read_response()
+        self.assertEqual(self.headers["Connection"], "Keep-Alive")
+        self.stream.write(b"GET / HTTP/1.0\r\nConnection: Keep-Alive, TE\r\n\r\n")
         yield self.read_response()
         self.assertEqual(self.headers["Connection"], "Keep-Alive")
         self.close()

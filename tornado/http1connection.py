@@ -646,7 +646,7 @@ class HTTP1Connection(httputil.HTTPConnection):
             # we already know the connection will be closed).
             if (
                 self._request_start_line.version == "HTTP/1.0"
-                and self._request_headers.get("Connection", "").lower() == "keep-alive"
+                and "keep-alive" in _connection_tokens(self._request_headers)
                 and not self._disconnect_on_finish
             ):
                 headers["Connection"] = "Keep-Alive"
@@ -788,11 +788,9 @@ class HTTP1Connection(httputil.HTTPConnection):
     ) -> bool:
         if self.params.no_keep_alive:
             return False
-        connection_header = headers.get("Connection")
-        if connection_header is not None:
-            connection_header = connection_header.lower()
+        connection_tokens = _connection_tokens(headers)
         if start_line.version == "HTTP/1.1":
-            return connection_header != "close"
+            return "close" not in connection_tokens
         elif (
             "Content-Length" in headers
             or is_transfer_encoding_chunked(headers)
@@ -800,7 +798,7 @@ class HTTP1Connection(httputil.HTTPConnection):
         ):
             # start_line may be a request or response start line; only
             # the former has a method attribute.
-            return connection_header == "keep-alive"
+            return "keep-alive" in connection_tokens
         return False
 
     def _finish_request(self, future: "Optional[Future[None]]") -> None:
@@ -1179,6 +1177,15 @@ def _response_has_no_body(code: int) -> bool:
     See RFC 9112 section 6.3, rule 1 (responses to HEAD are the other case).
     """
     return code in (204, 304) or 100 <= code < 200
+
+
+def _connection_tokens(headers: httputil.HTTPHeaders) -> list[str]:
+    """Returns the lowercased options of the Connection header (RFC 9110 7.6.1)."""
+    return [
+        token.strip().lower()
+        for token in headers.get("Connection", "").split(",")
+        if token.strip()
+    ]
 
 
 def is_transfer_encoding_chunked(headers: httputil.HTTPHeaders) -> bool:
