@@ -1305,15 +1305,25 @@ def _parseparam(s: str) -> Generator[str]:
     start = 0
     while s.find(";", start) == start:
         start += 1
-        end = s.find(";", start)
-        ind, diff = start, 0
-        while end > 0:
-            diff += s.count('"', ind, end) - s.count('\\"', ind, end)
-            if diff % 2 == 0:
+        end = len(s)
+        in_quote = False
+        i = start
+        while i < len(s):
+            c = s[i]
+            if in_quote:
+                if c == "\\":
+                    # A quoted-pair (RFC 9110 section 5.6.4): the backslash
+                    # escapes the next character, including a quote.
+                    i += 2
+                    continue
+                if c == '"':
+                    in_quote = False
+            elif c == '"':
+                in_quote = True
+            elif c == ";":
+                end = i
                 break
-            end, ind = ind, s.find(";", end + 1)
-        if end < 0:
-            end = len(s)
+            i += 1
         f = s[start:end]
         yield f.strip()
         start = end

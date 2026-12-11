@@ -601,6 +601,14 @@ class ParseHeaderTest(TestCase):
             ("text/plain", {"charset": "UTF-8"}),
         )
 
+    def test_quoted_parameter_ending_in_escaped_backslash(self):
+        # The closing quote after a quoted-pair ("a\\") ends the quoted string;
+        # it must not swallow the following parameter. See #3982.
+        self.assertEqual(
+            _parse_header(r'form-data; name="a\\"; filename="x.txt"'),
+            ("form-data", {"name": "a\\", "filename": "x.txt"}),
+        )
+
     def test_mixed_rfc2231_continuations(self):
         # See MultipartFormDataTest.test_mixed_rfc2231_continuations.
         for header in [
